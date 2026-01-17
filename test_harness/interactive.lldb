@@ -1,0 +1,19 @@
+# Interactive LLDB test script - stops at breakpoints for manual testing
+# Usage: cd test_harness && cargo build && lldb target/debug/test_harness -s interactive.lldb
+
+# Breakpoints
+breakpoint set --file main.rs --line 7 --name test_str
+breakpoint set --file main.rs --line 12 --name test_string
+breakpoint set --file main.rs --line 17 --name test_vec
+breakpoint set --file main.rs --line 22 --name test_slice
+breakpoint set --file main.rs --line 27 --name test_box
+breakpoint set --file main.rs --line 32 --name test_box_str
+
+script print("Breakpoints set. Commands to try:")
+script print("  rstr s / rstrd s / rstrdw s")
+script print("  rstring s / rstringd s")
+script print("  rvec v / rvecd v / rvecdw v / rvec v --diff")
+script print("  rslice s / rsliced s")
+script print("  rbox b / rboxd b")
+script print("")
+script print("Run 'run' to start, 'c' to continue between breakpoints")

@@ -1,0 +1,12 @@
+# LLDB history files
+lldb-widehistory
+lldb-tmp-*
+
+# Python
+__pycache__/
+*.pyc
+
+# Rust build artifacts
+test_harness/target/
+test_harness/Cargo.lock
+lldb_rust.egg-info/

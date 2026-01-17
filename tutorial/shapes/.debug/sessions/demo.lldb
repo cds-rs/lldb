@@ -1,0 +1,49 @@
+# demo
+# Continue
+c
+# Step over
+n
+# Step over
+n
+# Step over
+n
+# Step over
+n
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic --watch -d
+# Inspect slice fat pointer (ptr + len) and elements
+rslice slice
+# Inspect slice fat pointer (ptr + len) and elements
+rslice slice --watch
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic
+# Step over
+n
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic
+# Step over
+n
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic
+# Step over
+n
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic
+# Step over
+n
+# Inspect slice fat pointer (ptr + len) and elements
+rslice slice
+# Inspect Vec<T> to see pointer, length, capacity, and elements
+rvec vic

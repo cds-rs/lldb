@@ -1,0 +1,2 @@
+# Load Rust debugging commands
+command script import ~/.lldb/lldb_rust_init.py

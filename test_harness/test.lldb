@@ -1,0 +1,103 @@
+# LLDB test script for lldb_rust hexarch commands
+# Usage: make test (from ~/.lldb)
+
+# Set breakpoints at each test function entry
+breakpoint set --name test_str
+breakpoint set --name test_string
+breakpoint set --name test_vec
+breakpoint set --name test_slice
+breakpoint set --name test_box
+breakpoint set --name test_box_str
+# Break after v is initialized (line 72: println before realloc)
+breakpoint set --file main.rs --line 72
+
+# Run to first breakpoint
+run
+
+# ============================================================================
+# Test &str
+# ============================================================================
+script print("\n" + "="*60)
+script print("TEST: &str")
+script print("="*60)
+rstr s
+rstr s -b
+continue
+
+# ============================================================================
+# Test String
+# ============================================================================
+script print("\n" + "="*60)
+script print("TEST: String")
+script print("="*60)
+rstring s
+rstring s -b
+continue
+
+# ============================================================================
+# Test Vec<u32>
+# ============================================================================
+script print("\n" + "="*60)
+script print("TEST: Vec<u32>")
+script print("="*60)
+rvec v
+rvec v -b
+rvec v -w
+rvec v -g
+continue
+
+# ============================================================================
+# Test &[u32] slice
+# ============================================================================
+script print("\n" + "="*60)
+script print("TEST: &[u32] slice")
+script print("="*60)
+rslice s
+rslice s -b
+continue
+
+# ============================================================================
+# Test Box<i32>
+# ============================================================================
+script print("\n" + "="*60)
+script print("TEST: Box<i32>")
+script print("="*60)
+rbox b
+rbox b -b
+continue
+
+# ============================================================================
+# Test Box<str>
+# ============================================================================
+script print("\n" + "="*60)
+script print("TEST: Box<str>")
+script print("="*60)
+rbox b
+rbox b -b
+continue
+
+# ============================================================================
+# Test Vec mutation + diff
+# ============================================================================
+script print("\n" + "="*60)
+script print("TEST: Vec after mutation (should show diff)")
+script print("="*60)
+rvec v
+rvec v --diff
+continue
+
+# ============================================================================
+# Test Vec --watch
+# ============================================================================
+script print("\n" + "="*60)
+script print("TEST: Vec --watch (set and remove)")
+script print("="*60)
+rvec v --watch
+rvec v --nowatch
+continue
+
+# Done
+script print("\n" + "="*60)
+script print("ALL TESTS COMPLETE")
+script print("="*60)
+quit

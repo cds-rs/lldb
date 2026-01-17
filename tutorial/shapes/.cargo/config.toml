@@ -1,0 +1,13 @@
+[unstable]
+build-std = ["std", "panic_unwind"]
+
+[build]
+target = "aarch64-apple-darwin"
+
+[profile.dev]
+opt-level = 0
+debug = 2
+
+[profile.dev.package."*"]
+opt-level = 0
+debug = 2

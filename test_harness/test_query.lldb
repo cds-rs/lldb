@@ -1,0 +1,57 @@
+# test_query.lldb - Test the query system on various Box types
+#
+# Run: lldb target/debug/test_harness -s test_query.lldb
+#
+# This tests rexplore, rquery, and rbox_smart commands
+
+# Test Box<i32>
+breakpoint set --name test_box
+run
+
+echo === Testing Box<i32> ===
+rexplore b
+rquery b
+rbox_smart b
+continue
+
+# Test Box<str>
+breakpoint set --name test_box_str
+continue
+
+echo === Testing Box<str> ===
+rexplore b
+rquery b
+rbox_smart b
+continue
+
+# Test Box<[u8]>
+breakpoint set --name test_box_slice
+continue
+
+echo === Testing Box<[u8]> ===
+rexplore b
+rquery b
+rbox_smart b
+continue
+
+# Test Box<Vec<i32>>
+breakpoint set --name test_box_vec
+continue
+
+echo === Testing Box<Vec<i32>> ===
+rexplore b
+rquery b
+rbox_smart b
+continue
+
+# Test Box<Point>
+breakpoint set --name test_box_struct
+continue
+
+echo === Testing Box<Point> ===
+rexplore b
+rquery b
+rbox_smart b
+continue
+
+quit
