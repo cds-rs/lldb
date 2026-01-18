@@ -44,7 +44,7 @@ This installs just the `rsession` command for replaying saved debug sessions.
 | `rslice <sym>` | Inspect `&[T]` |
 | `rbox <sym>` | Inspect `Box<T>` |
 | `rstruct <sym>` | Inspect struct (recursive field display) |
-| `rinspect <sym>` | Auto-detect type and dispatch |
+| `rinspect <sym>` | Auto-detect known types (Vec, String, &str, Box, slices) |
 
 ### Format Flags (LLDB-style)
 
