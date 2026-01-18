@@ -52,6 +52,7 @@ def test_modules_importable():
     import lldb_rust.commands.trace
     import lldb_rust.commands.explore
     import lldb_rust.hexarch
+    import lldb_rust.command_spec
 
 
 if __name__ == "__main__":

@@ -1,0 +1,58 @@
+# Test script for rvars command
+# Usage: lldb test_harness -s test_rvars.lldb
+#
+# Tests:
+# 1. Basic rvars (summary mode)
+# 2. rvars -v (verbose mode)
+# 3. rvars with specific variables
+# 4. rvars -a (include arguments)
+# 5. LLDB equivalent: frame variable
+
+script print("\n" + "="*60)
+script print("TEST: rvars - frame variable inspection")
+script print("="*60)
+
+# Setup - break in main where we have multiple variables
+breakpoint set --file main.rs --line 127
+run
+
+# --------------------------------------------------------------------------
+# Test 1: Basic rvars (summary mode)
+# --------------------------------------------------------------------------
+script print("\n--- Test 1: Basic rvars ---")
+rvars
+
+# --------------------------------------------------------------------------
+# Test 2: LLDB equivalent
+# --------------------------------------------------------------------------
+script print("\n--- Test 2: LLDB equivalent: frame variable ---")
+frame variable
+
+# --------------------------------------------------------------------------
+# Test 3: rvars -v (verbose mode)
+# --------------------------------------------------------------------------
+script print("\n--- Test 3: rvars -v (verbose) ---")
+rvars -v
+
+# --------------------------------------------------------------------------
+# Test 4: Specific variables
+# --------------------------------------------------------------------------
+script print("\n--- Test 4: rvars with specific variables ---")
+rvars person numbers
+
+# --------------------------------------------------------------------------
+# Test 5: rvars -a (include arguments) - need function with args
+# --------------------------------------------------------------------------
+breakpoint delete
+breakpoint set --name test_vec
+run
+script print("\n--- Test 5: rvars -a (include arguments) ---")
+rvars -a
+
+# --------------------------------------------------------------------------
+# Done
+# --------------------------------------------------------------------------
+script print("\n" + "="*60)
+script print("rvars tests complete")
+script print("="*60)
+quit

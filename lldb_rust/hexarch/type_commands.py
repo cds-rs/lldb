@@ -112,34 +112,33 @@ def read_string_cached(ctx: DebugContext, sym: str, max_bytes: int = 1024) -> Op
 TYPE_COMMENTARY = {
     "Vec": (
         "Inspect Vec<T> to see pointer, length, capacity, and elements",
-        "expr -R -- ((uintptr_t*)&{sym})[0]  # ptr\n"
-        "expr -R -- ((uintptr_t*)&{sym})[1]  # cap (or len, layout varies)\n"
-        "expr -R -- ((uintptr_t*)&{sym})[2]  # len (or cap)\n"
-        "memory read -count N -format x ((uintptr_t*)&{sym})[0]  # elements",
+        # Vec layout varies by platform. Use memory read to see raw layout:
+        "memory read -count 3 -format x -size 8 &{sym}  # raw fields\n"
+        "# Then read elements at the ptr address:\n"
+        "memory read -count <len> -format x -size <elem_size> <ptr>",
     ),
     "String": (
         "Inspect String to see pointer, length, capacity, and UTF-8 content",
-        "expr -R -- ((uintptr_t*)&{sym})[0]  # ptr\n"
-        "expr -R -- ((uintptr_t*)&{sym})[1]  # cap\n"
-        "expr -R -- ((uintptr_t*)&{sym})[2]  # len\n"
-        "memory read -format s ((uintptr_t*)&{sym})[0]  # content",
+        # String has same layout as Vec<u8>
+        "memory read -count 3 -format x -size 8 &{sym}  # raw fields\n"
+        "memory read -format s <ptr>  # UTF-8 content",
     ),
     "&str": (
         "Inspect &str fat pointer (ptr + len) and UTF-8 content",
-        "expr -R -- ((uintptr_t*)&{sym})[0]  # ptr\n"
-        "expr -R -- ((uintptr_t*)&{sym})[1]  # len\n"
-        "memory read -format s ((uintptr_t*)&{sym})[0]  # content",
+        "memory read -count 2 -format x -size 8 &{sym}  # ptr, len\n"
+        "memory read -count <len> -format c <ptr>  # UTF-8 content",
     ),
     "&[T]": (
         "Inspect slice fat pointer (ptr + len) and elements",
-        "expr -R -- ((uintptr_t*)&{sym})[0]  # ptr\n"
-        "expr -R -- ((uintptr_t*)&{sym})[1]  # len\n"
-        "memory read -count N ((uintptr_t*)&{sym})[0]  # elements",
+        "memory read -count 2 -format x -size 8 &{sym}  # ptr, len\n"
+        "memory read -count <len> -format x -size <elem_size> <ptr>",
     ),
     "Box": (
         "Inspect Box<T> pointer and dereferenced content",
-        "expr -R -- (uintptr_t){sym}  # ptr (thin) or ((uintptr_t*)&{sym})[0]\n"
-        "memory read (uintptr_t){sym}  # content",
+        "expr -R -- (uintptr_t){sym}  # ptr (thin pointer)\n"
+        "# For fat Box (Box<str>, Box<[T]>):\n"
+        "memory read -count 2 -format x -size 8 &{sym}  # ptr, len\n"
+        "memory read <ptr>  # content",
     ),
 }
 

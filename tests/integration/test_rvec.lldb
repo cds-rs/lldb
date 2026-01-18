@@ -1,0 +1,74 @@
+# Test script for rvec command
+# Usage: lldb test_harness -s test_rvec.lldb
+#
+# Tests:
+# 1. Basic rvec output (ptr, len, cap)
+# 2. Verify against raw memory
+# 3. Hexdump modes (-b, -w, -g)
+# 4. Element access with xv
+
+script print("\n" + "="*60)
+script print("TEST: rvec - Vec<u32> inspection")
+script print("="*60)
+
+# Setup
+breakpoint set --name test_vec
+run
+
+# --------------------------------------------------------------------------
+# Test 1: Basic rvec output
+# --------------------------------------------------------------------------
+script print("\n--- Test 1: Basic rvec output ---")
+rvec v
+
+# --------------------------------------------------------------------------
+# Test 2: Verify against raw memory
+# --------------------------------------------------------------------------
+script print("\n--- Test 2: Raw memory layout ---")
+script print("Vec<T> is 24 bytes (3 x 8-byte fields):")
+memory read -count 3 -format x -size 8 &v
+
+script print("\nInterpretation (platform-dependent order):")
+script print("Our rvec extracts the correct values regardless of layout")
+
+# --------------------------------------------------------------------------
+# Test 3: Hexdump modes
+# --------------------------------------------------------------------------
+script print("\n--- Test 3: Hexdump modes ---")
+
+script print("\n-b (byte hexdump):")
+rvec v -b
+
+script print("\n-w (word/32-bit hexdump):")
+rvec v -w
+
+script print("\n-g (giant/64-bit hexdump):")
+rvec v -g
+
+# --------------------------------------------------------------------------
+# Test 4: Element access with xv
+# --------------------------------------------------------------------------
+script print("\n--- Test 4: xv element access ---")
+script print("xv v 0 (first element):")
+xv v 0
+
+script print("\nxv v 0 3 (first 3 elements):")
+xv v 0 3
+
+script print("\nxv v 2 (element at index 2):")
+xv v 2
+
+# --------------------------------------------------------------------------
+# Test 5: Error handling
+# --------------------------------------------------------------------------
+script print("\n--- Test 5: Error handling ---")
+script print("xv v 10 (out of bounds):")
+xv v 10
+
+# --------------------------------------------------------------------------
+# Done
+# --------------------------------------------------------------------------
+script print("\n" + "="*60)
+script print("rvec tests complete")
+script print("="*60)
+quit

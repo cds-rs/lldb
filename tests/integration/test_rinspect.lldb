@@ -1,0 +1,70 @@
+# Test script for rinspect command
+# Usage: lldb test_harness -s test_rinspect.lldb
+#
+# Tests rinspect auto-detection for different Rust types
+# Order matches main.rs: str, string, vec, slice, box, struct
+
+script print("\n" + "="*60)
+script print("TEST: rinspect - auto-detection")
+script print("="*60)
+
+# --------------------------------------------------------------------------
+# Test 1: Auto-detect &str (first in main)
+# --------------------------------------------------------------------------
+breakpoint set --name test_str
+run
+script print("\n--- Test 1: rinspect on &str ---")
+rinspect s
+breakpoint delete
+
+# --------------------------------------------------------------------------
+# Test 2: Auto-detect String
+# --------------------------------------------------------------------------
+breakpoint set --name test_string
+continue
+script print("\n--- Test 2: rinspect on String ---")
+rinspect s
+breakpoint delete
+
+# --------------------------------------------------------------------------
+# Test 3: Auto-detect Vec
+# --------------------------------------------------------------------------
+breakpoint set --name test_vec
+continue
+script print("\n--- Test 3: rinspect on Vec ---")
+rinspect v
+breakpoint delete
+
+# --------------------------------------------------------------------------
+# Test 4: Auto-detect slice
+# --------------------------------------------------------------------------
+breakpoint set --name test_slice
+continue
+script print("\n--- Test 4: rinspect on &[u32] ---")
+rinspect s
+breakpoint delete
+
+# --------------------------------------------------------------------------
+# Test 5: Auto-detect Box<i32>
+# --------------------------------------------------------------------------
+breakpoint set --name test_box
+continue
+script print("\n--- Test 5: rinspect on Box<i32> ---")
+rinspect b
+breakpoint delete
+
+# --------------------------------------------------------------------------
+# Test 6: Fallback to rstruct for unknown type (Person)
+# --------------------------------------------------------------------------
+breakpoint set --name test_struct
+continue
+script print("\n--- Test 6: rinspect on struct (should fallback to rstruct) ---")
+rinspect p
+
+# --------------------------------------------------------------------------
+# Done
+# --------------------------------------------------------------------------
+script print("\n" + "="*60)
+script print("rinspect tests complete")
+script print("="*60)
+quit
