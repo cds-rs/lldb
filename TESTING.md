@@ -388,6 +388,64 @@ test-dsl-lldb: build
 	python3 tests/integration/test_rvec_dsl.py
 ```
 
+## Equivalence Testing
+
+Equivalence tests verify our custom commands produce the same values as raw LLDB commands. Use the normalization layer to compare outputs:
+
+### Normalization Functions
+
+| Function | Input | Output |
+|----------|-------|--------|
+| `wrap(VecOutput)` | Parsed rvec output | `{ptr, len, cap, data, type}` |
+| `wrap(StringOutput)` | Parsed rstring output | `{ptr, len, cap, data, type}` |
+| `wrap(StrOutput)` | Parsed rstr output | `{ptr, len, data, type}` |
+| `wrap(SliceOutput)` | Parsed rslice output | `{ptr, len, data, type}` |
+| `wrap(BoxOutput)` | Parsed rbox output | `{ptr, type, is_fat, data, len?}` |
+| `wrap(StructOutput)` | Parsed rstruct output | `{ptr, size, type, fields}` |
+| `wrap_memory_as_vec(mem)` | MemoryOutput | `{ptr, len, cap}` |
+| `wrap_memory_as_string(mem)` | MemoryOutput | `{ptr, len, cap}` |
+| `wrap_memory_as_slice(mem)` | MemoryOutput | `{ptr, len}` |
+| `wrap_memory_as_str(mem)` | MemoryOutput | `{ptr, len}` |
+
+### Equivalence Test Pattern
+
+```python
+from lldb_rust.testing import wrap, wrap_memory_as_vec
+
+@test
+def test_rvec_equiv():
+    """Test rvec output equals normalized memory layout."""
+    _ = yield At("test_vec")
+    _ = yield Run()
+
+    # Get structured output from our command
+    vec = yield Cmd("rvec v").tag("equiv_vec").map(rvec_output)
+
+    # Get raw memory layout (Vec: ptr, len, cap as 8-byte values)
+    mem = yield Cmd("memory read -count 3 -format x -size 8 &v").tag("equiv_mem").map(memory_read)
+
+    # Normalize LLDB output to match our format
+    raw_data = wrap_memory_as_vec(mem)
+
+    # Compare - can access vec fields directly or use wrap(vec)
+    _ = yield Check(vec.ptr == raw_data["ptr"], "ptr mismatch")
+    _ = yield Check(vec.len == raw_data["len"], "len mismatch")
+    _ = yield Check(vec.cap == raw_data["cap"], "cap mismatch")
+
+    return Passed("equivalence test")
+```
+
+### Memory Layouts
+
+The `wrap_memory_as_*` functions interpret raw memory as Rust type layouts:
+
+| Type | Layout (64-bit) |
+|------|-----------------|
+| `Vec<T>` | `[ptr: 8, len: 8, cap: 8]` |
+| `String` | Same as `Vec<u8>` |
+| `&[T]` | `[ptr: 8, len: 8]` (fat pointer) |
+| `&str` | Same as `&[u8]` |
+
 ## Philosophy
 
 1. **Tests are data** - Not imperative scripts, but descriptions

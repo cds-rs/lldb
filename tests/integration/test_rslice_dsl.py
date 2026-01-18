@@ -13,6 +13,7 @@ from lldb_rust.testing import (
     LLDBRunner, ScriptGenerator, MockRunner, DryRunner,
     rslice_output, memory_read,
     SliceOutput, MemoryOutput,
+    wrap, wrap_memory_as_slice,
 )
 
 
@@ -89,6 +90,35 @@ def test_rslice_subslice():
     return Passed("subslice from vec")
 
 
+@test
+def test_rslice_equiv():
+    """Test rslice output equals normalized memory layout."""
+    _ = yield At("test_slice")
+    _ = yield Run()
+
+    # Get structured output from rslice
+    s = yield Cmd("rslice s").tag("equiv_slice").map(rslice_output)
+
+    # Get raw memory layout (&[T] is fat pointer: ptr + len)
+    mem = yield Cmd("memory read -count 2 -format x -size 8 &s").tag("equiv_mem").map(memory_read)
+
+    # Normalize both to comparable dicts
+    our_data = wrap(s)
+    raw_data = wrap_memory_as_slice(mem)
+
+    # Compare normalized values
+    _ = yield Check(
+        our_data["ptr"] == raw_data["ptr"],
+        f"ptr mismatch: {hex(our_data['ptr'])} != {hex(raw_data['ptr'])}"
+    )
+    _ = yield Check(
+        our_data["len"] == raw_data["len"],
+        f"len mismatch: {our_data['len']} != {raw_data['len']}"
+    )
+
+    return Passed("equivalence test")
+
+
 # ============================================================================
 # Test Suite
 # ============================================================================
@@ -96,6 +126,7 @@ def test_rslice_subslice():
 ALL_TESTS = [
     test_rslice_basic,
     test_rslice_fat_pointer,
+    test_rslice_equiv,
     test_rslice_hexdump,
     test_rslice_subslice,
 ]
@@ -155,6 +186,9 @@ def main():
             # test_rslice_fat_pointer
             "fatptr_mem": '0x16fdfda18: 0x0000000100604068 0x0000000000000003',
             "fatptr_slice": '&[u32] ptr=0x100604068 len=3\n[2, 3, 4]',
+            # test_rslice_equiv (ptr=0x100604068, len=3)
+            "equiv_slice": '&[u32] ptr=0x100604068 len=3\n[2, 3, 4]',
+            "equiv_mem": '0x16fdfda18: 0x0000000100604068 0x0000000000000003',
             # test_rslice_hexdump
             "hexdump_byte": '0x100604068  02 00 00 00 03 00 00 00  ........',
             "hexdump_word": '0x100604068  00000002 00000003 00000004',

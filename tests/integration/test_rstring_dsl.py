@@ -13,6 +13,7 @@ from lldb_rust.testing import (
     LLDBRunner, ScriptGenerator, MockRunner, DryRunner,
     rstring_output, memory_read,
     StringOutput, MemoryOutput,
+    wrap, wrap_memory_as_string,
 )
 
 
@@ -54,6 +55,39 @@ def test_rstring_memory_crossref():
 
 
 @test
+def test_rstring_equiv():
+    """Test rstring output equals normalized memory layout."""
+    _ = yield At("test_string")
+    _ = yield Run()
+
+    # Get structured output from rstring
+    s = yield Cmd("rstring s").tag("equiv_string").map(rstring_output)
+
+    # Get raw memory layout (String has same layout as Vec<u8>)
+    mem = yield Cmd("memory read -count 3 -format x -size 8 &s").tag("equiv_mem").map(memory_read)
+
+    # Normalize both to comparable dicts
+    our_data = wrap(s)
+    raw_data = wrap_memory_as_string(mem)
+
+    # Compare normalized values
+    _ = yield Check(
+        our_data["ptr"] == raw_data["ptr"],
+        f"ptr mismatch: {hex(our_data['ptr'])} != {hex(raw_data['ptr'])}"
+    )
+    _ = yield Check(
+        our_data["len"] == raw_data["len"],
+        f"len mismatch: {our_data['len']} != {raw_data['len']}"
+    )
+    _ = yield Check(
+        our_data["cap"] == raw_data["cap"],
+        f"cap mismatch: {our_data['cap']} != {raw_data['cap']}"
+    )
+
+    return Passed("equivalence test")
+
+
+@test
 def test_rstring_hexdump():
     """Test rstring hexdump modes."""
     _ = yield At("test_string")
@@ -91,6 +125,7 @@ def test_rstring_empty():
 ALL_TESTS = [
     test_rstring_basic,
     test_rstring_memory_crossref,
+    test_rstring_equiv,
     test_rstring_hexdump,
     test_rstring_empty,
 ]
@@ -150,6 +185,9 @@ def main():
             # test_rstring_memory_crossref
             "crossref_string": 's: String ptr=0x100604060 len=12 cap=12\n"owned string"',
             "crossref_mem": '0x16fdfda18: 0x000000000000000c 0x0000000100604060\n0x16fdfda28: 0x000000000000000c',
+            # test_rstring_equiv (ptr=0x100604060, len=12, cap=12)
+            "equiv_string": 's: String ptr=0x100604060 len=12 cap=12\n"owned string"',
+            "equiv_mem": '0x16fdfda18: 0x0000000100604060 0x000000000000000c\n0x16fdfda28: 0x000000000000000c',
             # test_rstring_hexdump
             "hexdump_byte": '0x100604060  6f 77 6e 65 64 20 73 74  owned st',
             "hexdump_word": '0x100604060  6e776f 64657320 owned string',

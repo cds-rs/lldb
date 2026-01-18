@@ -26,6 +26,8 @@ from lldb_rust.testing import (
     # Parsers
     rvec_output, rstring_output, memory_read,
     VecOutput, MemoryOutput,
+    # Normalization
+    wrap, wrap_memory_as_vec,
 )
 
 
@@ -70,6 +72,39 @@ def test_rvec_memory_crossref():
     )
 
     return Passed("memory cross-reference")
+
+
+@test
+def test_rvec_equiv():
+    """Test rvec output equals normalized memory layout."""
+    _ = yield At("test_vec")
+    _ = yield Run()
+
+    # Get structured output from rvec
+    vec = yield Cmd("rvec v").tag("equiv_vec").map(rvec_output)
+
+    # Get raw memory layout (Vec layout: ptr, len, cap)
+    mem = yield Cmd("memory read -count 3 -format x -size 8 &v").tag("equiv_mem").map(memory_read)
+
+    # Normalize both to comparable dicts
+    our_data = wrap(vec)
+    raw_data = wrap_memory_as_vec(mem)
+
+    # Compare normalized values
+    _ = yield Check(
+        our_data["ptr"] == raw_data["ptr"],
+        f"ptr mismatch: {hex(our_data['ptr'])} != {hex(raw_data['ptr'])}"
+    )
+    _ = yield Check(
+        our_data["len"] == raw_data["len"],
+        f"len mismatch: {our_data['len']} != {raw_data['len']}"
+    )
+    _ = yield Check(
+        our_data["cap"] == raw_data["cap"],
+        f"cap mismatch: {our_data['cap']} != {raw_data['cap']}"
+    )
+
+    return Passed("equivalence test")
 
 
 @test
@@ -144,6 +179,7 @@ def test_rvars():
 ALL_TESTS = [
     test_rvec_basic,
     test_rvec_memory_crossref,
+    test_rvec_equiv,
     test_rvec_hexdump,
     test_xv_access,
     test_rinspect_vec,
@@ -208,6 +244,9 @@ def main():
             # test_rvec_memory_crossref
             "crossref_vec": 'v: Vec<unsigned int> ptr=0x10065ddc0 len=5 cap=5\n[1, 2, 3, 4, 5]',
             "crossref_mem": '0x16fdfda18: 0x0000000000000005 0x000000010065ddc0\n0x16fdfda28: 0x0000000000000005',
+            # test_rvec_equiv (ptr=0x10065ddc0, len=5, cap=5)
+            "equiv_vec": 'v: Vec<unsigned int> ptr=0x10065ddc0 len=5 cap=5\n[1, 2, 3, 4, 5]',
+            "equiv_mem": '0x16fdfda18: 0x000000010065ddc0 0x0000000000000005\n0x16fdfda28: 0x0000000000000005',
             # test_rvec_hexdump
             "hexdump_byte": '0x10065ddc0  01 00 00 00 02 00 00 00',
             "hexdump_word": '0x10065ddc0  00000001 00000002',

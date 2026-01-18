@@ -13,6 +13,7 @@ from lldb_rust.testing import (
     LLDBRunner, ScriptGenerator, MockRunner, DryRunner,
     rstr_output, memory_read,
     StrOutput, MemoryOutput,
+    wrap, wrap_memory_as_str,
 )
 
 
@@ -87,6 +88,35 @@ def test_rstr_static():
     return Passed("static string")
 
 
+@test
+def test_rstr_equiv():
+    """Test rstr output equals normalized memory layout."""
+    _ = yield At("test_str")
+    _ = yield Run()
+
+    # Get structured output from rstr
+    s = yield Cmd("rstr s").tag("equiv_str").map(rstr_output)
+
+    # Get raw memory layout (&str is fat pointer: ptr + len)
+    mem = yield Cmd("memory read -count 2 -format x -size 8 &s").tag("equiv_mem").map(memory_read)
+
+    # Normalize both to comparable dicts
+    our_data = wrap(s)
+    raw_data = wrap_memory_as_str(mem)
+
+    # Compare normalized values
+    _ = yield Check(
+        our_data["ptr"] == raw_data["ptr"],
+        f"ptr mismatch: {hex(our_data['ptr'])} != {hex(raw_data['ptr'])}"
+    )
+    _ = yield Check(
+        our_data["len"] == raw_data["len"],
+        f"len mismatch: {our_data['len']} != {raw_data['len']}"
+    )
+
+    return Passed("equivalence test")
+
+
 # ============================================================================
 # Test Suite
 # ============================================================================
@@ -94,6 +124,7 @@ def test_rstr_static():
 ALL_TESTS = [
     test_rstr_basic,
     test_rstr_fat_pointer,
+    test_rstr_equiv,
     test_rstr_hexdump,
     test_rstr_static,
 ]
@@ -153,6 +184,9 @@ def main():
             # test_rstr_fat_pointer
             "fatptr_mem": '0x16fdfda18: 0x0000000100003f50 0x000000000000000b',
             "fatptr_str": 's: &str ptr=0x100003f50 len=11\n"hello world"',
+            # test_rstr_equiv (ptr=0x100003f50, len=11)
+            "equiv_str": 's: &str ptr=0x100003f50 len=11\n"hello world"',
+            "equiv_mem": '0x16fdfda18: 0x0000000100003f50 0x000000000000000b',
             # test_rstr_hexdump
             "hexdump_byte": '0x100003f50  68 65 6c 6c 6f 20 77 6f  hello wo',
             "hexdump_word": '0x100003f50  6c6c6568 6f77206f  hello wo',

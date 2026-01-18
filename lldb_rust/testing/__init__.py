@@ -38,6 +38,8 @@ from .parsers import (
     memory_read, field, contains, matches,
     VecOutput, StringOutput, StrOutput, SliceOutput, BoxOutput, StructOutput, StructField,
     MemoryOutput,
+    # Normalization for equivalence testing
+    wrap, wrap_memory_as_vec, wrap_memory_as_string, wrap_memory_as_slice, wrap_memory_as_str,
 )
 
 __all__ = [
@@ -54,4 +56,6 @@ __all__ = [
     'memory_read', 'field', 'contains', 'matches',
     'VecOutput', 'StringOutput', 'StrOutput', 'SliceOutput', 'BoxOutput', 'StructOutput', 'StructField',
     'MemoryOutput',
+    # Normalization
+    'wrap', 'wrap_memory_as_vec', 'wrap_memory_as_string', 'wrap_memory_as_slice', 'wrap_memory_as_str',
 ]

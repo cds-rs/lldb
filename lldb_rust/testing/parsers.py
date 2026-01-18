@@ -450,6 +450,150 @@ def matches(regex: str) -> Callable[[str], bool]:
 
 
 # ============================================================================
+# Normalization for Equivalence Testing
+# ============================================================================
+
+def wrap(obj) -> dict:
+    """
+    Normalize parsed output to comparable dict for equivalence testing.
+
+    This allows comparing our custom commands with raw LLDB equivalents:
+        wrap(rvec_output(our_cmd)) == wrap(memory_read(lldb_cmd))
+
+    All outputs normalize to a dict with consistent keys:
+        - ptr: pointer address (int)
+        - len: length (int)
+        - cap: capacity (int, optional)
+        - data: content/elements (varies)
+        - type: type name (str, optional)
+
+    Usage:
+        vec = yield Cmd("rvec v").map(rvec_output)
+        mem = yield Cmd("memory read ...").map(memory_read)
+        assert wrap(vec)["ptr"] == wrap(mem)["ptr"]
+    """
+    if isinstance(obj, VecOutput):
+        return {
+            "ptr": obj.ptr,
+            "len": obj.len,
+            "cap": obj.cap,
+            "data": obj.elements,
+            "type": obj.elem_type,
+        }
+    elif isinstance(obj, StringOutput):
+        return {
+            "ptr": obj.ptr,
+            "len": obj.len,
+            "cap": obj.cap,
+            "data": obj.content,
+            "type": "String",
+        }
+    elif isinstance(obj, StrOutput):
+        return {
+            "ptr": obj.ptr,
+            "len": obj.len,
+            "data": obj.content,
+            "type": "&str",
+        }
+    elif isinstance(obj, SliceOutput):
+        return {
+            "ptr": obj.ptr,
+            "len": obj.len,
+            "data": obj.elements,
+            "type": obj.elem_type,
+        }
+    elif isinstance(obj, BoxOutput):
+        result = {
+            "ptr": obj.ptr,
+            "type": obj.inner_type,
+            "is_fat": obj.is_fat,
+            "data": obj.value,
+        }
+        if obj.len is not None:
+            result["len"] = obj.len
+        return result
+    elif isinstance(obj, StructOutput):
+        return {
+            "ptr": obj.address,
+            "size": obj.size,
+            "type": obj.type_name,
+            "fields": {f.name: {"type": f.type_name, "value": f.value} for f in obj.fields},
+        }
+    elif isinstance(obj, MemoryOutput):
+        # Memory output as-is, caller extracts relevant fields
+        return {
+            "address": obj.address,
+            "values": obj.values,
+        }
+    elif isinstance(obj, dict):
+        # Already a dict, pass through
+        return obj
+    else:
+        raise TypeError(f"Cannot wrap {type(obj).__name__}")
+
+
+def wrap_memory_as_vec(mem: MemoryOutput, elem_size: int = 8) -> dict:
+    """
+    Interpret raw memory as Vec<T> layout for comparison.
+
+    Vec layout (64-bit): [len (8 bytes), ptr (8 bytes), cap (8 bytes)]
+    or: [ptr (8 bytes), len (8 bytes), cap (8 bytes)] depending on version.
+
+    Args:
+        mem: Memory output from reading &vec address
+        elem_size: Size of each element in bytes (default 8 for pointers)
+
+    Returns normalized dict matching wrap(VecOutput) format.
+    """
+    if len(mem.values) < 3:
+        raise ValueError(f"Need at least 3 values for Vec layout, got {len(mem.values)}")
+
+    # Try both possible layouts
+    # Layout 1: [len, ptr, cap] - older rustc
+    # Layout 2: [ptr, len, cap] - newer rustc (more common)
+    v0, v1, v2 = mem.values[0], mem.values[1], mem.values[2]
+
+    # Heuristic: ptr should be a heap address (usually > 0x100000000 on 64-bit)
+    # len and cap should be small reasonable numbers
+    if v1 > 0x100000000 and v0 < 0x10000 and v2 < 0x10000:
+        # Layout 1: [len, ptr, cap]
+        return {"len": v0, "ptr": v1, "cap": v2}
+    else:
+        # Layout 2: [ptr, len, cap] (default)
+        return {"ptr": v0, "len": v1, "cap": v2}
+
+
+def wrap_memory_as_string(mem: MemoryOutput) -> dict:
+    """
+    Interpret raw memory as String layout for comparison.
+
+    String has same layout as Vec<u8>: [ptr, len, cap]
+    """
+    return wrap_memory_as_vec(mem)
+
+
+def wrap_memory_as_slice(mem: MemoryOutput) -> dict:
+    """
+    Interpret raw memory as &[T] fat pointer layout for comparison.
+
+    Slice layout (64-bit): [ptr (8 bytes), len (8 bytes)]
+    """
+    if len(mem.values) < 2:
+        raise ValueError(f"Need at least 2 values for slice layout, got {len(mem.values)}")
+
+    return {"ptr": mem.values[0], "len": mem.values[1]}
+
+
+def wrap_memory_as_str(mem: MemoryOutput) -> dict:
+    """
+    Interpret raw memory as &str fat pointer layout for comparison.
+
+    Same as slice: [ptr (8 bytes), len (8 bytes)]
+    """
+    return wrap_memory_as_slice(mem)
+
+
+# ============================================================================
 # Internal Helpers
 # ============================================================================
 
