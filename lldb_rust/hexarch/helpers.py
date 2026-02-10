@@ -9,8 +9,8 @@ from typing import Tuple, Optional
 import lldb
 
 from ..registry import lldb_command
-from ..core import read_vec, read_struct
-from ..adapters import LLDBContext
+from ..core import read_vec, read_string, read_str, read_slice, read_box, read_struct
+from ..adapters import LLDBContext, LLDBValue
 from ..formatters import format_struct_output
 
 from .type_commands import rvec, rstring, rstr, rslice, rbox
@@ -227,7 +227,9 @@ def rinspect(debugger, command, exe_ctx, result, internal_dict):
             print("[%s: %s]" % (label, type_name))
             handler(debugger, sym, exe_ctx, result, internal_dict)
         else:
-            result.PutCString("Unknown type '%s' - use explicit command" % type_name)
+            # Fall back to struct inspection for unknown types
+            print("[struct: %s]" % type_name)
+            rstruct(debugger, sym, exe_ctx, result, internal_dict)
 
     except Exception as e:
         result.PutCString("error: %s" % e)
@@ -421,3 +423,172 @@ def rstruct(debugger, command, exe_ctx, result, internal_dict):
 
     except Exception as e:
         result.PutCString("error: %s" % e)
+
+
+# ============================================================================
+# Frame Variables
+# ============================================================================
+
+def _short_type(type_name: str, max_len: int = 20) -> str:
+    """Shorten type for display: 'alloc::vec::Vec<i32>' -> 'Vec<i32>'"""
+    # Strip common Rust prefixes
+    prefixes = ('alloc::vec::', 'alloc::string::', 'alloc::boxed::',
+                'core::option::', 'core::result::', 'std::')
+    for prefix in prefixes:
+        type_name = type_name.replace(prefix, '')
+    # Truncate if still too long
+    if len(type_name) > max_len:
+        return type_name[:max_len - 1] + '…'
+    return type_name
+
+
+def _make_preview(ctx, val: LLDBValue, type_name: str, label: str) -> str:
+    """One-line preview based on detected type."""
+    try:
+        if label == 'vec':
+            state = read_vec(ctx, val)
+            if state:
+                elem_preview = ""
+                if state.elem_type in ('u8', 'i8') and state.len > 0:
+                    preview = state.data[:min(20, state.len)]
+                    elem_preview = " " + repr(bytes(preview))
+                return "len=%d cap=%d%s" % (state.len, state.cap, elem_preview)
+        elif label == 'string':
+            state = read_string(ctx, val)
+            if state:
+                text = state.data.decode('utf-8', errors='replace')[:30]
+                if len(state.data) > 30:
+                    text += '…'
+                return '"%s" (%d bytes)' % (text, state.len)
+        elif label == 'str_ref':
+            state = read_str(ctx, val)
+            if state:
+                text = state.data.decode('utf-8', errors='replace')[:30]
+                if len(state.data) > 30:
+                    text += '…'
+                return '"%s" (%d bytes)' % (text, state.len)
+        elif label == 'slice':
+            state = read_slice(ctx, val)
+            if state:
+                return "len=%d @ 0x%x" % (state.len, state.ptr)
+        elif label in ('box', 'box_str', 'box_slice'):
+            state = read_box(ctx, val)
+            if state:
+                if hasattr(state, 'len'):
+                    return "ptr=0x%x len=%d" % (state.ptr, state.len)
+                return "ptr=0x%x" % state.ptr
+    except Exception:
+        pass
+
+    # Fallback: try to get a simple value or struct preview
+    return _struct_preview(val)
+
+
+def _struct_preview(val: LLDBValue, max_fields: int = 3) -> str:
+    """Generate a brief struct preview from fields."""
+    try:
+        sbval = val._value  # Access underlying SBValue
+        num_children = sbval.GetNumChildren()
+        if num_children == 0:
+            # Primitive or no children - try to get summary
+            summary = sbval.GetSummary() or sbval.GetValue()
+            return summary if summary else "?"
+
+        fields = []
+        for i in range(min(num_children, max_fields)):
+            child = sbval.GetChildAtIndex(i)
+            name = child.GetName() or str(i)
+            value = child.GetValue() or child.GetSummary() or "…"
+            fields.append("%s: %s" % (name, value))
+
+        suffix = ", …" if num_children > max_fields else ""
+        return "{ %s%s }" % (", ".join(fields), suffix)
+    except Exception:
+        return "?"
+
+
+@lldb_command("rvars", category="types")
+def rvars(debugger, command, exe_ctx, result, internal_dict):
+    """
+    rvars [-v] [-a] [var1 var2 ...]
+
+    Show frame variables with Rust-aware formatting.
+
+    Flags:
+      -v    Verbose (full rinspect per variable)
+      -a    Include function arguments (default: locals only)
+
+    Examples:
+      rvars           # Summary of all locals
+      rvars -a        # Include arguments
+      rvars -v        # Verbose output for all
+      rvars mike v    # Only show 'mike' and 'v'
+      rvars -v mike   # Verbose output for 'mike'
+    """
+    frame = exe_ctx.GetFrame()
+    if not frame or not frame.IsValid():
+        result.PutCString("error: no valid frame")
+        return
+
+    # Parse flags and specific variable names
+    args = command.strip().split()
+    verbose = '-v' in args
+    include_args = '-a' in args
+    specific = [a for a in args if not a.startswith('-')]
+
+    # Get variables
+    variables = frame.GetVariables(
+        include_args,  # arguments
+        True,          # locals
+        False,         # statics
+        True           # in_scope_only
+    )
+
+    if not variables or variables.GetSize() == 0:
+        result.PutCString("no variables in scope")
+        return
+
+    # Filter if specific names given
+    if specific:
+        var_list = [v for v in variables if v.GetName() in specific]
+        if not var_list:
+            result.PutCString("no matching variables: %s" % ", ".join(specific))
+            return
+    else:
+        var_list = list(variables)
+
+    # Print header
+    func = frame.GetFunctionName() or "?"
+    line_entry = frame.GetLineEntry()
+    if line_entry.IsValid():
+        filename = line_entry.GetFileSpec().GetFilename() or "?"
+        line_num = line_entry.GetLine()
+        print("[frame: %s() at %s:%d]" % (func, filename, line_num))
+    else:
+        print("[frame: %s()]" % func)
+
+    ctx = LLDBContext(exe_ctx)
+
+    for var in var_list:
+        name = var.GetName()
+        val = LLDBValue(var)
+        type_name = val.type_name()
+        label, handler = _detect_rust_type(type_name)
+
+        if verbose:
+            # Full rinspect treatment
+            print("\n%s:" % name)
+            if handler:
+                print("  [%s: %s]" % (label, type_name))
+                handler(debugger, name, exe_ctx, result, internal_dict)
+            else:
+                print("  [struct: %s]" % type_name)
+                rstruct(debugger, name, exe_ctx, result, internal_dict)
+        else:
+            # One-line summary
+            short_type = _short_type(type_name)
+            if label:
+                preview = _make_preview(ctx, val, type_name, label)
+            else:
+                preview = _struct_preview(val)
+            print("  %-14s %-20s %s" % (name, short_type, preview))
